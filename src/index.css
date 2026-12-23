@@ -1,0 +1,168 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #1e244c;
+    color: #f4eaf5;
+  }
+
+  body {
+    min-height: 100vh;
+    overflow-x: hidden;
+    font-family: 'Lato', system-ui, -apple-system, sans-serif;
+    /* Paleta unificada con la vista de «Cena de celebración de matrimonio civil»
+       reutilizando night (#10152F), plum (#352052), lavender (#8562A8) y mauve (#B98ACD)
+       en tonalidades más luminosas y equilibradas */
+    background-color: #241e4d;
+    background-image:
+      radial-gradient(
+        ellipse 95% 70% at 50% 0%,
+        rgba(133, 98, 168, 0.48) 0%,
+        rgba(53, 32, 82, 0.28) 46%,
+        transparent 78%
+      ),
+      radial-gradient(
+        ellipse 82% 68% at 14% 28%,
+        rgba(46, 72, 138, 0.46) 0%,
+        rgba(16, 21, 47, 0.12) 58%,
+        transparent 80%
+      ),
+      radial-gradient(
+        ellipse 78% 64% at 86% 74%,
+        rgba(185, 138, 205, 0.24) 0%,
+        rgba(133, 98, 168, 0.26) 44%,
+        transparent 76%
+      ),
+      linear-gradient(155deg, #1b2854 0%, #272252 38%, #352052 72%, #4a2f6e 100%);
+  }
+
+  :focus-visible {
+    outline: 2px solid #d6b77a;
+    outline-offset: 3px;
+  }
+}
+
+@layer components {
+  /* Papel antiguo aristocrático en tono marfil rosado */
+  .paper-parchment {
+    background-color: #f4eaf5;
+    background-image:
+      radial-gradient(circle at 18% 12%, rgba(255, 255, 255, 0.58) 0%, transparent 45%),
+      radial-gradient(circle at 86% 88%, rgba(185, 138, 205, 0.24) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(251, 246, 252, 0.45) 0%, rgba(228, 210, 232, 0.35) 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+    box-shadow:
+      inset 0 0 42px rgba(133, 98, 168, 0.16),
+      inset 0 0 0 1px rgba(214, 183, 122, 0.38),
+      0 28px 70px -18px rgba(4, 5, 18, 0.8);
+  }
+
+  /* Papel de sobre: blanco beige envejecido, marfil y crema antiguo */
+  .envelope-velvet {
+    background-color: #e8d9bd;
+    background-image:
+      radial-gradient(circle at 26% 18%, rgba(255, 250, 240, 0.55) 0%, transparent 52%),
+      radial-gradient(circle at 80% 82%, rgba(196, 171, 128, 0.32) 0%, transparent 56%),
+      linear-gradient(155deg, #f3ebdc 0%, #e8d9bd 52%, #dcc9a5 100%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.78' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23p)' opacity='0.065'/%3E%3C/svg%3E");
+    box-shadow:
+      inset 0 0 34px rgba(158, 127, 79, 0.22),
+      0 30px 68px -14px rgba(7, 9, 26, 0.72),
+      0 12px 30px -8px rgba(53, 32, 82, 0.45);
+  }
+
+  /* Textura fina de papel antiguo superpuesta sobre los pliegues */
+  .envelope-paper-grain {
+    background-image:
+      radial-gradient(circle at 22% 30%, rgba(255, 251, 242, 0.3) 0%, transparent 45%),
+      radial-gradient(circle at 78% 72%, rgba(168, 137, 77, 0.12) 0%, transparent 48%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cfilter id='pg'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23pg)' opacity='0.055'/%3E%3C/svg%3E");
+    background-size: 100% 100%, 100% 100%, 160px 160px;
+  }
+
+  /* Damasco sutil de fondo aristocrático */
+  .damask-veil {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96' viewBox='0 0 96 96'%3E%3Cg fill='none' stroke='%23D6B77A' stroke-width='0.6' stroke-opacity='0.14'%3E%3Cpath d='M48 8 C54 20, 64 26, 76 32 C64 38, 54 44, 48 56 C42 44, 32 38, 20 32 C32 26, 42 20, 48 8 Z'/%3E%3Cpath d='M48 40 C52 48, 59 52, 68 56 C59 60, 52 64, 48 72 C44 64, 37 60, 28 56 C37 52, 44 48, 48 40 Z'/%3E%3Ccircle cx='48' cy='32' r='3'/%3E%3Ccircle cx='0' cy='0' r='5'/%3E%3Ccircle cx='96' cy='0' r='5'/%3E%3Ccircle cx='0' cy='96' r='5'/%3E%3Ccircle cx='96' cy='96' r='5'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: 96px 96px;
+  }
+
+  /* Gradiente metálico champagne para títulos destacados */
+  .text-champagne-foil {
+    background: linear-gradient(
+      110deg,
+      #c5a260 0%,
+      #f2dfb5 35%,
+      #d6b77a 55%,
+      #f5e7c6 78%,
+      #b89550 100%
+    );
+    padding-top: 1vh;
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Botón aristocrático champagne */
+  .btn-royal {
+    @apply relative inline-flex items-center justify-center gap-2.5 overflow-hidden rounded-full px-7 py-3.5 font-sans text-xs font-semibold uppercase tracking-[0.18em] text-night transition-all duration-300;
+    background: linear-gradient(135deg, #edd8a8 0%, #d6b77a 52%, #bd9b58 100%);
+    box-shadow:
+      0 10px 26px -8px rgba(214, 183, 122, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .btn-royal:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 14px 32px -8px rgba(214, 183, 122, 0.72),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+
+  .btn-royal:active {
+    transform: translateY(0);
+  }
+
+  /* Botón secundario sutil sobre papel o noche */
+  .btn-ghost-dark {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-champagne/45 bg-plum/40 px-6 py-3 font-sans text-xs font-semibold uppercase tracking-[0.16em] text-ivory backdrop-blur-sm transition-all duration-300 hover:border-champagne hover:bg-lavender/30;
+  }
+
+  .btn-ghost-parchment {
+    @apply inline-flex items-center justify-center gap-2 rounded-full border border-ink-muted/30 bg-ivory-soft/70 px-5 py-2.5 font-sans text-[11px] font-semibold uppercase tracking-[0.15em] text-ink-muted transition-all duration-300 hover:border-ink-muted/60 hover:bg-white/80 hover:text-ink;
+  }
+}
+
+/* Scrollbar elegante para la carta en móvil/escritorio */
+.parchment-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.parchment-scroll::-webkit-scrollbar-track {
+  background: rgba(133, 98, 168, 0.08);
+  border-radius: 999px;
+}
+
+.parchment-scroll::-webkit-scrollbar-thumb {
+  background: rgba(133, 98, 168, 0.38);
+  border-radius: 999px;
+}
+
+.parchment-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(53, 32, 82, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-twinkle,
+  .animate-float-gentle,
+  .animate-shimmer-gold {
+    animation: none !important;
+  }
+
+  html {
+    scroll-behavior: auto;
+  }
+}

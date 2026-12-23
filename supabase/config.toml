@@ -1,0 +1,54 @@
+# Local Supabase CLI configuration only. This is not linked to the remote project.
+project_id = "invitacion-boda"
+
+[api]
+enabled = true
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db.seed]
+enabled = false
+
+# Guest functions accept invitation tokens, not Auth sessions. They perform
+# token validation and rate limiting in the Edge Function before calling
+# fixed-purpose RPCs. Administrative functions independently verify Auth JWT,
+# confirmed email, allowlist, verified TOTP factor, and AAL2 with Auth.
+[functions.resolve-invitation]
+verify_jwt = false
+
+[functions.submit-rsvp]
+verify_jwt = false
+
+[functions.submit-letter]
+verify_jwt = false
+
+[functions.submit-song]
+verify_jwt = false
+
+[functions.get-playlist]
+verify_jwt = false
+
+[functions.withdraw-consent]
+verify_jwt = false
+
+[functions.admin-claim]
+verify_jwt = false
+
+[functions.admin-invitations]
+verify_jwt = false
+
+[functions.admin-letters]
+verify_jwt = false
+
+[functions.admin-songs]
+verify_jwt = false
+
+[functions.admin-contacts]
+verify_jwt = false
+
+[functions.admin-audit]
+verify_jwt = false
+
+[functions.admin-retention]
+verify_jwt = false
