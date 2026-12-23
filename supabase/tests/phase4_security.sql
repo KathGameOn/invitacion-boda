@@ -1361,6 +1361,18 @@ SELECT extensions.throws_ok(
     NULL,
     'contacts.read',
     NULL,
+    'Review consented contacts',
+    '{"phone":"+1 (555) 555-0101"}'::jsonb
+  )$$,
+  '22023',
+  'audit metadata must not contain personal or secret data',
+  'audit writer rejects phone numbers in JSON metadata'
+);
+SELECT extensions.throws_ok(
+  $$SELECT app_private.write_admin_audit(
+    NULL,
+    'contacts.read',
+    NULL,
     'Authorization secret=server-key',
     '{}'::jsonb
   )$$,
@@ -1393,6 +1405,13 @@ SELECT extensions.throws_ok(
   '23514',
   NULL,
   'audit table constraint rejects personal data in JSON metadata'
+);
+SELECT extensions.throws_ok(
+  $$INSERT INTO public.admin_audit_log (action, reason, details)
+    VALUES ('contacts.read', 'Review consented contacts', '{"phone":"+1 (555) 555-0101"}'::jsonb)$$,
+  '23514',
+  NULL,
+  'audit table constraint rejects phone numbers in JSON metadata even if the writer is bypassed'
 );
 SELECT extensions.ok(
   NOT EXISTS (

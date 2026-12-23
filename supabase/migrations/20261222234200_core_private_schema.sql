@@ -238,6 +238,7 @@ CREATE TABLE public.admin_audit_log (
       COALESCE(reason, '') !~* '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
       AND details::text !~* '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
       AND COALESCE(reason, '') !~ '(^|[^0-9])[+]?[0-9]{10,}([^0-9]|$)|(^|[^0-9])[+]?[0-9][0-9 ().-]{10,}[0-9]([^0-9]|$)'
+      AND details::text !~ '(^|[^0-9])[+]?[0-9]{10,}([^0-9]|$)|(^|[^0-9])[+]?[0-9][0-9 ().-]{10,}[0-9]([^0-9]|$)'
       AND COALESCE(reason, '') !~* '(password|passwd|secret|api[_ -]?key|authorization)[[:space:]]*[:=]|bearer[[:space:]]+[A-Za-z0-9._~-]+'
       AND details::text !~* '(password|passwd|secret|api[_ -]?key|authorization)[[:space:]]*[:=]|bearer[[:space:]]+[A-Za-z0-9._~-]+'
     )

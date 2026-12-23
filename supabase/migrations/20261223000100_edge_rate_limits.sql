@@ -5,9 +5,11 @@ CREATE TABLE public.edge_rate_limit_buckets (
   scope text NOT NULL CHECK (scope IN ('ip', 'token')),
   key_hash bytea NOT NULL CHECK (pg_catalog.octet_length(key_hash) = 32),
   window_started_at timestamptz NOT NULL,
+  -- The extra slot lets the RPC raise its explicit over-limit error; that
+  -- exception rolls the increment back, leaving the persisted count at limit.
   request_count integer NOT NULL CHECK (
-    (scope = 'ip' AND request_count BETWEEN 1 AND 60)
-    OR (scope = 'token' AND request_count BETWEEN 1 AND 30)
+    (scope = 'ip' AND request_count BETWEEN 1 AND 61)
+    OR (scope = 'token' AND request_count BETWEEN 1 AND 31)
   ),
   CONSTRAINT edge_rate_limit_bucket_pk PRIMARY KEY (scope, key_hash)
 );

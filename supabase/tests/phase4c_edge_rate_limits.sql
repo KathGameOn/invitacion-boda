@@ -90,9 +90,69 @@ SELECT public.consume_guest_rate_limit(
   pg_catalog.decode(pg_catalog.repeat('cd', 32), 'hex'),
   NULL
 );
+SELECT extensions.lives_ok(
+  $$SELECT public.consume_guest_rate_limit(
+      extensions.digest(pg_catalog.convert_to('phase4c-ip-boundary', 'UTF8'), 'sha256'),
+      NULL
+    )
+    FROM pg_catalog.generate_series(1, 60)$$,
+  'the IP limit allows 60 requests in a minute'
+);
+SELECT extensions.throws_ok(
+  $$SELECT public.consume_guest_rate_limit(
+      extensions.digest(pg_catalog.convert_to('phase4c-ip-boundary', 'UTF8'), 'sha256'),
+      NULL
+    )$$,
+  'P0001',
+  'rate limit exceeded',
+  'the IP limit rejects request 61 with the expected error'
+);
+SELECT extensions.lives_ok(
+  $$SELECT public.consume_guest_rate_limit(
+      NULL,
+      extensions.digest(pg_catalog.convert_to('phase4c-token-boundary', 'UTF8'), 'sha256')
+    )
+    FROM pg_catalog.generate_series(1, 30)$$,
+  'the token limit allows 30 requests in a minute'
+);
+SELECT extensions.throws_ok(
+  $$SELECT public.consume_guest_rate_limit(
+      NULL,
+      extensions.digest(pg_catalog.convert_to('phase4c-token-boundary', 'UTF8'), 'sha256')
+    )$$,
+  'P0001',
+  'rate limit exceeded',
+  'the token limit rejects request 31 with the expected error'
+);
 RESET ROLE;
 
 SELECT extensions.pass('service_role executed the dedicated rate-limit RPC successfully');
+SELECT extensions.is(
+  (
+    SELECT b.request_count
+    FROM public.edge_rate_limit_buckets AS b
+    WHERE b.scope = 'ip'
+      AND b.key_hash = extensions.digest(
+        pg_catalog.convert_to('phase4c-ip-boundary', 'UTF8'),
+        'sha256'
+      )
+  ),
+  60,
+  'rejected IP request does not persist a count above the configured limit'
+);
+SELECT extensions.is(
+  (
+    SELECT b.request_count
+    FROM public.edge_rate_limit_buckets AS b
+    WHERE b.scope = 'token'
+      AND b.key_hash = extensions.digest(
+        pg_catalog.convert_to('phase4c-token-boundary', 'UTF8'),
+        'sha256'
+      )
+  ),
+  30,
+  'rejected token request does not persist a count above the configured limit'
+);
 
 SELECT * FROM extensions.finish();
 ROLLBACK;

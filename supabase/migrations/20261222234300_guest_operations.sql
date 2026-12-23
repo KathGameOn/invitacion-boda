@@ -81,6 +81,7 @@ BEGIN
     OR pg_catalog.char_length(v_details::text) > 2000
     OR COALESCE(v_reason, '') ~* '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
     OR COALESCE(v_reason, '') ~ '(^|[^0-9])[+]?[0-9]{10,}([^0-9]|$)|(^|[^0-9])[+]?[0-9][0-9 ().-]{10,}[0-9]([^0-9]|$)'
+    OR v_details::text ~ '(^|[^0-9])[+]?[0-9]{10,}([^0-9]|$)|(^|[^0-9])[+]?[0-9][0-9 ().-]{10,}[0-9]([^0-9]|$)'
     OR v_audit_text ~ '[A-Za-z0-9_-]{43}'
     OR v_audit_text ~* '[[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,}'
     OR v_audit_text ~* '(password|passwd|secret|api[_ -]?key|authorization)[[:space:]]*[:=]|bearer[[:space:]]+[A-Za-z0-9._~-]+' THEN
