@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: 2026-12-23 10:33:51, hora local UTC-05:00.
+Última actualización: 2026-12-23 10:35:05, hora local UTC-05:00.
 Fase activa: misión final de cierre, auditoría y preparación para publicación.
 
 ## Estado general
@@ -160,8 +160,10 @@ No incluir valores en Git ni en documentación.
 ## Git y despliegues
 
 - Rama: `master`.
-- Commit base antes del commit de cierre: `1378a84` (`first commit :tada:`).
-- Commit final de esta misión: pendiente de crear; no se hizo push.
+- Commit base antes de esta misión: `1378a84` (`first commit :tada:`).
+- Commit funcional de cierre: `58151a3` (`feat: finalize wedding admin and release readiness`).
+- Se creará un commit final separado para esta actualización de estado; su hash
+  se confirma con `git log -1` en la entrega.
 - `.env` está ignorado por `.gitignore`, no está trackeado y no se añadirá.
 - Proyecto Supabase remoto: intacto; no se ejecutó `supabase link`, `db push`,
   migración, despliegue o modificación de Auth.
