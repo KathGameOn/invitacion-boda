@@ -1,6 +1,6 @@
 # Estado del proyecto
 
-Última actualización: 2026-12-23 10:36:31, hora local UTC-05:00.
+Última actualización: 2026-12-23 15:10:00, hora local UTC-05:00.
 Fase activa: misión final de cierre, auditoría y preparación para publicación.
 
 ## Estado general
@@ -13,6 +13,26 @@ han verificado contra un stack local o de staging.
 
 No se enlazó, migró, configuró ni desplegó el proyecto Supabase remoto. No se
 crearon usuarios Auth, no se enviaron mensajes y no se publicó a GitHub.
+
+## Preparación CI/CD de Fase 5
+
+- Existe CI en `.github/workflows/ci.yml` para pull requests y `master`, con
+  instalación reproducible, typechecks, build, pruebas, verificadores Playwright,
+  auditoría npm, análisis de secretos y `deno check` de las trece funciones.
+- Existe despliegue automático de Cloudflare Pages después de CI para `master`
+  y previews para pull requests del mismo repositorio. El workflow usa
+  `wrangler pages deploy dist`; no despliega Workers ni ejecuta despliegues
+  automáticamente desde comandos locales.
+- `public/_redirects` y `public/_headers` están preparados y se copiarán a
+  `dist`. Se eliminaron los artefactos locales `.wrangler/`, que ya no se
+  versionarán. No existe un archivo Wrangler que convierta el proyecto en
+  Worker: Cloudflare debe crear o seleccionar un proyecto **Pages**.
+- Los workflows manuales de Supabase están protegidos por GitHub Environments,
+  no hacen push al integrar código y mantienen migraciones y funciones en
+  trabajos separados con aprobación.
+- Se validaron localmente typecheck frontend/Edge, build, los 5 contratos Edge,
+  los 4 tests administrativos, ambos verificadores Playwright, `npm audit`,
+  el escaneo de secretos y `deno check`; no se hicieron operaciones remotas.
 
 ## Funcionalidades implementadas
 

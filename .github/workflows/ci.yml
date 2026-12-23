@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Typecheck, test, build and audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Check tracked files for credentials
+        run: npm run verify:secrets
+
+      - name: Typecheck frontend
+        run: npm run typecheck
+
+      - name: Typecheck Edge Functions
+        run: npm run typecheck:edge
+
+      - name: Build
+        run: npm run build
+
+      - name: Install Chromium for browser checks
+        run: npx playwright install --with-deps chromium
+
+      - name: Test Edge contracts
+        run: npm run test:edge
+
+      - name: Test admin presentation
+        run: npm run test:admin
+
+      - name: Verify public invitation flows
+        run: npm run verify:phase3
+
+      - name: Verify admin UI and responsive layouts
+        run: npm run verify:admin
+
+      - name: Audit npm dependencies
+        run: npm audit --audit-level=low
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: 2.9.10
+
+      - name: Check all Edge Function entrypoints
+        working-directory: supabase/functions
+        run: deno check --frozen */index.ts
+
+  deploy-pages:
+    name: Deploy Cloudflare Pages
+    needs: validate
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/master') ||
+      (github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    environment:
+      name: ${{ github.event_name == 'pull_request' && 'cloudflare-preview' || 'cloudflare-production' }}
+    concurrency:
+      group: pages-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22.16.0
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build Supabase-backed Pages artifact
+        env:
+          VITE_INVITATION_BACKEND: supabase
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ "$VITE_INVITATION_BACKEND" != "supabase" || -z "$VITE_SUPABASE_URL" || -z "$VITE_SUPABASE_ANON_KEY" ]]; then
+            echo "::error::Configure the Supabase URL and public anon key as variables in this GitHub Environment."
+            exit 1
+          fi
+          node --input-type=module -e '
+            const url = new URL(process.env.VITE_SUPABASE_URL);
+            if (url.protocol !== "https:" || !url.hostname.endsWith(".supabase.co")) {
+              console.error("VITE_SUPABASE_URL must use the approved HTTPS Supabase project host.");
+              process.exit(1);
+            }
+          '
+          npm run build
+          test -f dist/index.html
+          test -f dist/_redirects
+          test -f dist/_headers
+
+      - name: Select Pages branch
+        run: echo "CF_PAGES_BRANCH=${GITHUB_HEAD_REF:-${GITHUB_REF_NAME}}" >> "$GITHUB_ENV"
+
+      - name: Publish preview or production artifact
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_PAGES_PROJECT_NAME: ${{ vars.CF_PAGES_PROJECT_NAME }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CF_PAGES_PROJECT_NAME" ]]; then
+            echo "::error::Configure the Cloudflare Pages token, account ID and project name in this GitHub Environment."
+            exit 1
+          fi
+          npx --yes wrangler@4.177.0 pages deploy dist \
+            --project-name "$CF_PAGES_PROJECT_NAME" \
+            --branch "$CF_PAGES_BRANCH"

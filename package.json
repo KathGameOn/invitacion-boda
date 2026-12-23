@@ -11,6 +11,7 @@
     "typecheck:edge": "tsc --project supabase/functions/tsconfig.json",
     "test:edge": "node --test supabase/functions/tests/security-contract.test.mjs",
     "test:admin": "node --test src/services/adminPresentation.test.mjs",
+    "verify:secrets": "node scripts/verify-no-secrets.mjs",
     "verify:phase3": "node verify_phase3.mjs",
     "verify:admin": "node verify_admin.mjs"
   },

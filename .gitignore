@@ -10,8 +10,14 @@ dist-ssr
 
 # Environment variables (nunca subir credenciales reales)
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+
+# Supabase CLI local state
+supabase/.temp/
+
+# Wrangler local cache and Pages/Workers development state
+.wrangler/
 
 # Editor / OS
 .vscode/*

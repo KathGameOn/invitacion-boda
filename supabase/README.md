@@ -275,16 +275,27 @@ npm.cmd run typecheck
 npm.cmd run typecheck:edge
 npm.cmd run build
 npm.cmd run test:edge
+npm.cmd run test:admin
+npm.cmd run verify:secrets
 npm.cmd run verify:phase3
+npm.cmd run verify:admin
+npm.cmd audit --audit-level=low
 ```
 
-La auditoría local actual `npm audit --omit=dev` reporta dos avisos (uno alto
-y uno moderado) en `react-router`, dependencia de `react-router-dom` 6. El
-arreglo sugerido por npm requiere pasar a `react-router-dom` 7.18.8, un cambio
-mayor que no se aplicó en esta integración; debe revisarse y probarse antes de
-publicar. La ruta actual usa destinos internos estáticos, pero eso no elimina
-el aviso de la dependencia.
+El frontend usa `react-router-dom` 7.18.8. La verificación y los resultados
+actuales de dependencias se registran en `PROJECT_STATUS.md` y se repiten en
+CI; no se debe inferir que Auth/MFA o PostgreSQL han sido validados por un
+build exitoso.
 
 Siguen fuera de alcance los recordatorios automáticos, tareas programadas de
 retención y el despliegue remoto. La Fase 4B no se declara aprobada.
+
+## CI/CD manual de Fase 5
+
+Los workflows manuales, sus GitHub Environments requeridos, secretos por
+entorno y la secuencia de revisión de migraciones están documentados en
+[`../DEPLOYMENT.md`](../DEPLOYMENT.md). La creación de esos workflows no ejecuta
+operaciones remotas. La Fase 4B continúa pendiente de aprobación y las
+migraciones no se aplicarán hasta contar con una base aislada validada y
+aprobación explícita mediante el Environment de GitHub correspondiente.
 
