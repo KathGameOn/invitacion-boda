@@ -391,6 +391,46 @@ GRANT EXECUTE ON FUNCTION extensions.gen_random_bytes(integer)
 GRANT EXECUTE ON FUNCTION extensions.digest(bytea, text)
   TO wedding_admin_rpc_owner;
 
+-- Apply service execution grants while postgres still owns these functions.
+-- Ownership changes below are committed atomically with these grants.
+GRANT EXECUTE ON FUNCTION public.resolve_invitation(bytea) TO service_role;
+GRANT EXECUTE ON FUNCTION public.submit_invitation_rsvp(
+  bytea, public.invitation_status, integer, text, text, text, boolean, text
+) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_confirmed_playlist(bytea) TO service_role;
+GRANT EXECUTE ON FUNCTION public.withdraw_invitation_reminder_consent(bytea)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.submit_invitation_letter(bytea, text, text, text)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_create_invitation(uuid, text, text, integer)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_update_invitation(uuid, text, uuid, text, integer)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_regenerate_invitation_token(uuid, text, uuid)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_revoke_invitation_token(uuid, text, uuid)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_correct_invitation_rsvp(
+  uuid, text, uuid, public.invitation_status, integer, text, text
+) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_archive_invitation(uuid, text, uuid, text)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_list_invitations(
+  uuid, text, public.invitation_status, text, integer, integer
+) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_list_letters(uuid, text, uuid)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_list_songs(uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_list_consented_contacts(uuid, text, text)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_list_audit_log(uuid, text, integer)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_set_contact_purge_after(uuid, text, date, text)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.admin_purge_expired_data(uuid, text, text)
+  TO service_role;
+GRANT EXECUTE ON FUNCTION public.claim_admin_access(uuid) TO service_role;
+
 ALTER FUNCTION public.resolve_invitation(bytea) OWNER TO wedding_guest_rpc_owner;
 ALTER FUNCTION public.submit_invitation_rsvp(
   bytea, public.invitation_status, integer, text, text, text, boolean, text
@@ -431,45 +471,6 @@ ALTER FUNCTION public.admin_set_contact_purge_after(uuid, text, date, text)
   OWNER TO wedding_admin_rpc_owner;
 ALTER FUNCTION public.admin_purge_expired_data(uuid, text, text)
   OWNER TO wedding_admin_rpc_owner;
-
--- Expose RPC execution only after ownership and internal RLS are in place.
-GRANT EXECUTE ON FUNCTION public.resolve_invitation(bytea) TO service_role;
-GRANT EXECUTE ON FUNCTION public.submit_invitation_rsvp(
-  bytea, public.invitation_status, integer, text, text, text, boolean, text
-) TO service_role;
-GRANT EXECUTE ON FUNCTION public.get_confirmed_playlist(bytea) TO service_role;
-GRANT EXECUTE ON FUNCTION public.withdraw_invitation_reminder_consent(bytea)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.submit_invitation_letter(bytea, text, text, text)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_create_invitation(uuid, text, text, integer)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_update_invitation(uuid, text, uuid, text, integer)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_regenerate_invitation_token(uuid, text, uuid)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_revoke_invitation_token(uuid, text, uuid)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_correct_invitation_rsvp(
-  uuid, text, uuid, public.invitation_status, integer, text, text
-) TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_archive_invitation(uuid, text, uuid, text)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_list_invitations(
-  uuid, text, public.invitation_status, text, integer, integer
-) TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_list_letters(uuid, text, uuid)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_list_songs(uuid, text) TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_list_consented_contacts(uuid, text, text)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_list_audit_log(uuid, text, integer)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_set_contact_purge_after(uuid, text, date, text)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.admin_purge_expired_data(uuid, text, text)
-  TO service_role;
-GRANT EXECUTE ON FUNCTION public.claim_admin_access(uuid) TO service_role;
 
 REVOKE CREATE ON SCHEMA public FROM wedding_guest_rpc_owner, wedding_admin_rpc_owner;
 REVOKE ALL ON FUNCTION app_private.verified_auth_email(uuid)
