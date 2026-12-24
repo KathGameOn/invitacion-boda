@@ -12,11 +12,12 @@ on:
           - production
         default: staging
       operation:
-        description: Inspect configured Edge secrets or deploy all functions
+        description: Inspect, configure missing Edge secrets, or deploy all functions
         required: true
         type: choice
         options:
           - inspect
+          - configure
           - deploy
         default: inspect
 
@@ -47,6 +48,43 @@ jobs:
           if [[ -z "$SUPABASE_PROJECT_REF" ]]; then
             echo "::error::Set SUPABASE_PROJECT_REF as a variable in the selected protected environment."
             exit 1
+          fi
+
+      - name: Configure missing custom Edge secrets
+        if: inputs.operation == 'configure'
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+          EDGE_ALLOWED_ORIGINS: ${{ vars.EDGE_ALLOWED_ORIGINS }}
+        run: |
+          set -euo pipefail
+          inventory="$(npx --yes supabase@3.8.0 secrets list \
+            --remote="$SUPABASE_PROJECT_REF" --output-format json)"
+          secret_file="$RUNNER_TEMP/edge-secrets.env"
+          trap 'rm -f "$secret_file"' EXIT
+          umask 077
+          : > "$secret_file"
+
+          if ! grep -Fq '"RATE_LIMIT_HMAC_SECRET"' <<<"$inventory" \
+            && ! grep -Fq 'RATE_LIMIT_HMAC_SECRET' <<<"$inventory"; then
+            printf 'RATE_LIMIT_HMAC_SECRET=%s\n' "$(openssl rand -hex 32)" >> "$secret_file"
+          fi
+          if ! grep -Fq '"EDGE_ALLOWED_ORIGINS"' <<<"$inventory" \
+            && ! grep -Fq 'EDGE_ALLOWED_ORIGINS' <<<"$inventory"; then
+            if [[ -z "$EDGE_ALLOWED_ORIGINS" ]]; then
+              echo "::error::Set EDGE_ALLOWED_ORIGINS to the public frontend origin in the protected environment."
+              exit 1
+            fi
+            printf 'EDGE_ALLOWED_ORIGINS=%s\n' "$EDGE_ALLOWED_ORIGINS" >> "$secret_file"
+          fi
+
+          if [[ -s "$secret_file" ]]; then
+            npx --yes supabase@3.8.0 secrets set \
+              --remote="$SUPABASE_PROJECT_REF" \
+              --env-file "$secret_file" \
+              --yes
+          else
+            echo "No custom Edge secrets needed changes."
           fi
 
       - name: Verify custom Edge secrets are configured
