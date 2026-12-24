@@ -11,6 +11,14 @@ on:
           - staging
           - production
         default: staging
+      operation:
+        description: Inspect configured Edge secrets or deploy all functions
+        required: true
+        type: choice
+        options:
+          - inspect
+          - deploy
+        default: inspect
 
 permissions:
   contents: read
@@ -21,7 +29,7 @@ concurrency:
 
 jobs:
   deploy-functions:
-    name: Deploy Edge Functions with approval
+    name: Inspect or deploy Edge Functions with approval
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment:
@@ -41,7 +49,32 @@ jobs:
             exit 1
           fi
 
+      - name: Verify custom Edge secrets are configured
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          inventory="$(npx --yes supabase@3.8.0 secrets list \
+            --remote="$SUPABASE_PROJECT_REF" --output-format json)"
+          missing=()
+          for name in RATE_LIMIT_HMAC_SECRET EDGE_ALLOWED_ORIGINS; do
+            if ! grep -Fq "\"$name\"" <<<"$inventory" && ! grep -Fq "$name" <<<"$inventory"; then
+              missing+=("$name")
+            fi
+          done
+          if ((${#missing[@]})); then
+            printf 'Missing custom Edge secret names: %s\n' "${missing[*]}"
+            if [[ "${{ inputs.operation }}" == "deploy" ]]; then
+              echo "::error::Configure the missing custom Edge secrets in Supabase before deploying functions."
+              exit 1
+            fi
+          else
+            echo "Required custom Edge secret names are present; values were not read."
+          fi
+
       - name: Deploy functions using the Supabase API (no Docker)
+        if: inputs.operation == 'deploy'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}

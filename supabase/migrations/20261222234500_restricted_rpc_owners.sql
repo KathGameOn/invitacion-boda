@@ -40,10 +40,19 @@ BEGIN
 END;
 $roles$;
 
+-- Supabase Hosted creates a protected bootstrap membership while postgres
+-- creates roles. Preserve it and add a separate grant used only for SET ROLE.
+GRANT wedding_guest_rpc_owner TO postgres
+  WITH SET TRUE, INHERIT FALSE, ADMIN FALSE;
+GRANT wedding_admin_rpc_owner TO postgres
+  WITH SET TRUE, INHERIT FALSE, ADMIN FALSE;
+
 DO $rpc_owner_preflight$
 DECLARE
   v_guest_oid oid;
   v_admin_oid oid;
+  v_postgres_oid oid;
+  v_postgres_is_superuser boolean;
 BEGIN
   SELECT oid INTO v_guest_oid
   FROM pg_catalog.pg_roles
@@ -51,6 +60,14 @@ BEGIN
   SELECT oid INTO v_admin_oid
   FROM pg_catalog.pg_roles
   WHERE rolname = 'wedding_admin_rpc_owner';
+  SELECT oid, rolsuper
+  INTO v_postgres_oid, v_postgres_is_superuser
+  FROM pg_catalog.pg_roles
+  WHERE rolname = 'postgres';
+
+  IF v_guest_oid IS NULL OR v_admin_oid IS NULL OR v_postgres_oid IS NULL THEN
+    RAISE EXCEPTION 'Expected RPC owner roles and postgres role must exist';
+  END IF;
 
   IF EXISTS (
     SELECT 1
@@ -132,23 +149,67 @@ BEGIN
     FROM pg_catalog.pg_auth_members AS m
     WHERE (
       m.roleid IN (v_guest_oid, v_admin_oid)
-      AND m.member <> 'postgres'::regrole
+      AND NOT (
+        m.member = v_postgres_oid
+        AND (
+          (
+            m.grantor = v_postgres_oid
+            AND NOT m.admin_option
+            AND m.set_option
+            AND NOT m.inherit_option
+          )
+          OR (
+            NOT v_postgres_is_superuser
+            AND m.grantor = (
+              SELECT r.oid
+              FROM pg_catalog.pg_roles AS r
+              WHERE r.rolname = 'supabase_admin'
+            )
+            AND m.admin_option
+            AND NOT m.set_option
+            AND NOT m.inherit_option
+          )
+        )
+      )
     )
     OR m.member IN (v_guest_oid, v_admin_oid)
   ) THEN
     RAISE EXCEPTION
-      'RPC owner roles have memberships other than the trusted postgres owner path; inspect them before continuing';
+      'RPC owner roles have unexpected membership grants; inspect them before continuing';
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_auth_members
-    WHERE roleid = v_guest_oid AND member = 'postgres'::regrole
-  ) OR NOT EXISTS (
-    SELECT 1 FROM pg_catalog.pg_auth_members
-    WHERE roleid = v_admin_oid AND member = 'postgres'::regrole
+  IF (
+    SELECT pg_catalog.count(*)
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid = v_guest_oid AND member = v_postgres_oid
+  ) <> CASE WHEN v_postgres_is_superuser THEN 1 ELSE 2 END
+  OR (
+    SELECT pg_catalog.count(*)
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid = v_admin_oid AND member = v_postgres_oid
+  ) <> CASE WHEN v_postgres_is_superuser THEN 1 ELSE 2 END
+  OR NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid = v_guest_oid
+      AND member = v_postgres_oid
+      AND grantor = v_postgres_oid
+      AND set_option
+      AND NOT inherit_option
+      AND NOT admin_option
+  )
+  OR NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid = v_admin_oid
+      AND member = v_postgres_oid
+      AND grantor = v_postgres_oid
+      AND set_option
+      AND NOT inherit_option
+      AND NOT admin_option
   ) THEN
     RAISE EXCEPTION
-      'The migration executor must be a member of both RPC owner roles to transfer SECURITY DEFINER function ownership';
+      'RPC owner roles must have only the expected Hosted bootstrap grant and a separate SET-only postgres grant';
   END IF;
 END;
 $rpc_owner_preflight$;
