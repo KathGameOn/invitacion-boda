@@ -53,6 +53,7 @@ DECLARE
   v_admin_oid oid;
   v_postgres_oid oid;
   v_postgres_is_superuser boolean;
+  v_expected_memberships integer;
 BEGIN
   SELECT oid INTO v_guest_oid
   FROM pg_catalog.pg_roles
@@ -64,6 +65,11 @@ BEGIN
   INTO v_postgres_oid, v_postgres_is_superuser
   FROM pg_catalog.pg_roles
   WHERE rolname = 'postgres';
+
+  v_expected_memberships := CASE
+    WHEN v_postgres_is_superuser THEN 1
+    ELSE 2
+  END;
 
   IF v_guest_oid IS NULL OR v_admin_oid IS NULL OR v_postgres_oid IS NULL THEN
     RAISE EXCEPTION 'Expected RPC owner roles and postgres role must exist';
@@ -182,12 +188,12 @@ BEGIN
     SELECT pg_catalog.count(*)
     FROM pg_catalog.pg_auth_members
     WHERE roleid = v_guest_oid AND member = v_postgres_oid
-  ) <> CASE WHEN v_postgres_is_superuser THEN 1 ELSE 2 END
+  ) <> v_expected_memberships
   OR (
     SELECT pg_catalog.count(*)
     FROM pg_catalog.pg_auth_members
     WHERE roleid = v_admin_oid AND member = v_postgres_oid
-  ) <> CASE WHEN v_postgres_is_superuser THEN 1 ELSE 2 END
+  ) <> v_expected_memberships
   OR NOT EXISTS (
     SELECT 1
     FROM pg_catalog.pg_auth_members
