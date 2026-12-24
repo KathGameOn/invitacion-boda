@@ -121,5 +121,6 @@ jobs:
           test -n "$SUPABASE_ACCESS_TOKEN"
           npx --yes supabase@3.8.0 functions deploy \
             --remote="$SUPABASE_PROJECT_REF" \
+            --import-map supabase/functions/deno.json \
             --use-api \
             --yes
