@@ -145,8 +145,17 @@ try {
     assert(previewReady, `Vite preview did not start.\n${previewOutput}`);
     const production = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     await production.goto(`http://127.0.0.1:${previewPort}/admin`);
-    await production.getByRole('heading', { name: 'Panel administrativo' }).waitFor();
-    await production.getByText('El panel requiere el backend Supabase configurado.').waitFor();
+    const productionHeading = production.locator('h1');
+    await productionHeading.waitFor();
+    if (await productionHeading.innerText() === 'Administración') {
+      await production.getByLabel('Contraseña').waitFor();
+      await production.getByRole('button', { name: 'Iniciar sesión', exact: true }).waitFor();
+      await production.getByText('MFA TOTP y nivel AAL2 obligatorios').waitFor();
+      await assertAccessible(production, 'Configured admin login');
+    } else {
+      await production.getByRole('heading', { name: 'Panel administrativo' }).waitFor();
+      await production.getByText('El panel requiere el backend Supabase configurado.').waitFor();
+    }
     assert(await production.getByText(/DEMOSTRACIÓN LOCAL/).count() === 0,
       'Production preview must never expose mock admin access.');
     assert(await production.getByRole('button', { name: 'Entrar a demostración' }).count() === 0,

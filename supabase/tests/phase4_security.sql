@@ -324,19 +324,112 @@ SELECT extensions.ok(
         WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
       )
       AND m.member = 'postgres'::regrole
+      AND (
+        (
+        m.grantor = (
+          SELECT r.oid FROM pg_catalog.pg_roles AS r
+          WHERE r.rolname = 'supabase_admin'
+        )
+        AND NOT (
+          SELECT r.rolsuper FROM pg_catalog.pg_roles AS r
+          WHERE r.rolname = 'postgres'
+        )
+          AND m.admin_option
+          AND NOT m.set_option
+          AND NOT m.inherit_option
+        )
+        OR (
+          m.grantor = 'postgres'::regrole
+          AND NOT m.admin_option
+          AND m.set_option
+          AND NOT m.inherit_option
+        )
+      )
+    )
+  )
+  AND (
+    (
+      (SELECT r.rolsuper FROM pg_catalog.pg_roles AS r WHERE r.rolname = 'postgres')
+      AND (
+        SELECT pg_catalog.count(*) = 1
+        FROM pg_catalog.pg_auth_members
+        WHERE roleid = 'wedding_guest_rpc_owner'::regrole
+          AND member = 'postgres'::regrole
+      )
+    )
+    OR (
+      NOT (SELECT r.rolsuper FROM pg_catalog.pg_roles AS r WHERE r.rolname = 'postgres')
+      AND (
+        SELECT pg_catalog.count(*) = 2
+        FROM pg_catalog.pg_auth_members
+        WHERE roleid = 'wedding_guest_rpc_owner'::regrole
+          AND member = 'postgres'::regrole
+      )
+      AND EXISTS (
+        SELECT 1 FROM pg_catalog.pg_auth_members AS m
+        WHERE m.roleid = 'wedding_guest_rpc_owner'::regrole
+          AND m.member = 'postgres'::regrole
+          AND m.grantor = (
+            SELECT r.oid FROM pg_catalog.pg_roles AS r
+            WHERE r.rolname = 'supabase_admin'
+          )
+          AND m.admin_option
+          AND NOT m.set_option
+          AND NOT m.inherit_option
+      )
     )
   )
   AND EXISTS (
     SELECT 1 FROM pg_catalog.pg_auth_members
     WHERE roleid = 'wedding_guest_rpc_owner'::regrole
       AND member = 'postgres'::regrole
+      AND grantor = 'postgres'::regrole
+      AND set_option
+      AND NOT inherit_option
+      AND NOT admin_option
+  )
+  AND (
+    (
+      (SELECT r.rolsuper FROM pg_catalog.pg_roles AS r WHERE r.rolname = 'postgres')
+      AND (
+        SELECT pg_catalog.count(*) = 1
+        FROM pg_catalog.pg_auth_members
+        WHERE roleid = 'wedding_admin_rpc_owner'::regrole
+          AND member = 'postgres'::regrole
+      )
+    )
+    OR (
+      NOT (SELECT r.rolsuper FROM pg_catalog.pg_roles AS r WHERE r.rolname = 'postgres')
+      AND (
+        SELECT pg_catalog.count(*) = 2
+        FROM pg_catalog.pg_auth_members
+        WHERE roleid = 'wedding_admin_rpc_owner'::regrole
+          AND member = 'postgres'::regrole
+      )
+      AND EXISTS (
+        SELECT 1 FROM pg_catalog.pg_auth_members AS m
+        WHERE m.roleid = 'wedding_admin_rpc_owner'::regrole
+          AND m.member = 'postgres'::regrole
+          AND m.grantor = (
+            SELECT r.oid FROM pg_catalog.pg_roles AS r
+            WHERE r.rolname = 'supabase_admin'
+          )
+          AND m.admin_option
+          AND NOT m.set_option
+          AND NOT m.inherit_option
+      )
+    )
   )
   AND EXISTS (
     SELECT 1 FROM pg_catalog.pg_auth_members
     WHERE roleid = 'wedding_admin_rpc_owner'::regrole
       AND member = 'postgres'::regrole
+      AND grantor = 'postgres'::regrole
+      AND set_option
+      AND NOT inherit_option
+      AND NOT admin_option
   ),
-  'only the trusted postgres deployment role can SET ROLE to internal RPC owners'
+  'owners have a SET-only postgres grant and any Hosted bootstrap grant remains unchanged'
 );
 SELECT extensions.ok(
   NOT EXISTS (

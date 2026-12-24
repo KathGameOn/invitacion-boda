@@ -1376,7 +1376,7 @@ function RecordTable({
 }) {
   const tableColumns = columns[section];
   return (
-    <div className="admin-table-wrap">
+    <div className="admin-table-wrap" role="region" aria-label="Tabla de resultados desplazable" tabIndex={0}>
       <table className="admin-table">
         <thead><tr>
           {tableColumns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}
@@ -1491,7 +1491,7 @@ function RecordsTable({
 }) {
   const tableColumns = columns[section];
   return (
-    <div className="admin-table-wrap">
+    <div className="admin-table-wrap" role="region" aria-label="Tabla de resultados desplazable" tabIndex={0}>
       <table className="admin-table">
         <thead><tr>{tableColumns.map((column) => <th key={column.key} scope="col">{column.label}</th>)}</tr></thead>
         <tbody>

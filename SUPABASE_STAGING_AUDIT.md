@@ -7,13 +7,19 @@ autenticación de Edge revisados como dependencia de autorización.
 
 ## Conclusión
 
-No ejecutar aún `db push`. La lectura estática encontró y corrigió un defecto
-en la respuesta del limitador de solicitudes y una omisión en el rechazo de
-teléfonos dentro de metadatos de auditoría. Las pruebas PostgreSQL de esos
-cambios se añadieron, pero no pudieron ejecutarse: Docker/Podman y `psql` no
-están disponibles. Tampoco se pudo consultar la historia remota ni completar
-`supabase link`; el acceso CLI requiere autenticación y la conexión PostgreSQL
-directa falla por la restricción IPv6 de esta red.
+No ejecutar aún `db push`. En Hosted PostgreSQL 17, el grant de bootstrap
+`supabase_admin → postgres` (`ADMIN TRUE`, `SET FALSE`, `INHERIT FALSE`) no se
+puede retirar. El diseño compatible es conservarlo y añadir una segunda fila
+`postgres → postgres` hacia cada RPC owner con `SET TRUE`, `INHERIT FALSE`,
+`ADMIN FALSE`. El preflight de la migración 4 aún no contempla este modelo ni
+comprueba las opciones; falta confirmar el historial y estado remoto antes de
+decidir si corregir la migración pendiente o hacer un forward-fix.
+
+Las pruebas SQL esperan las dos filas en Hosted; en el stack local con
+`postgres` superusuario aceptan únicamente el grant explícito. Rechazan
+membresías extras. No pudieron ejecutarse porque Docker/Podman, Supabase CLI
+y `psql` no están disponibles. No se completó `supabase link` ni se ejecutó
+SQL remoto.
 
 No se ejecutaron migraciones, no se desplegaron Edge Functions, no se crearon
 usuarios ni invitaciones, y no se cambió ningún dato remoto.
@@ -67,11 +73,15 @@ y `extensions.gen_random_bytes`.
   valida claims y usuario, issuer/audience/rol, correo confirmado, allowlist,
   TOTP verificado y `aal2` antes de llamar esos RPC. Es obligatorio mantener
   `SUPABASE_SERVICE_ROLE_KEY` solo en Edge y nunca exponerla al navegador.
-- **Propietarios/RLS:** la versión local corregida crea
+- **Propietarios/RLS:** la migración define
   `wedding_guest_rpc_owner` y `wedding_admin_rpc_owner` como `NOLOGIN`,
-  `NOINHERIT`, `NOBYPASSRLS`, y rechaza si ya existen para evitar colisiones.
-  El único miembro permitido es el rol confiable `postgres` para transferir y
-  conservar la propiedad de funciones; no se concede membresía a roles API.
+  `NOINHERIT`, `NOBYPASSRLS`, y rechaza nombres ya existentes. La corrección
+  propuesta omite `ROLE postgres` y usa `GRANT` explícito a `postgres` para
+  formar el grant separado `SET TRUE`, `INHERIT FALSE`, `ADMIN FALSE`; conserva
+  sin cambios la fila de bootstrap de `supabase_admin`. La migración actual
+  todavía no implementa ni valida esas dos filas. El grant `ADMIN` bootstrap
+  permite a `postgres` conceder membresía a otros; el código no concederá
+  membresías a roles API y el preflight deberá rechazarlas.
   El rol administrativo accede a cartas, contactos y auditoría solo a través
   de funciones que verifican al administrador.
 - **Riesgo de datos iniciales:** la migración 1 inserta dos correos en la
@@ -148,6 +158,57 @@ modificaron migraciones 1–3 ni se creó una migración compensatoria.
 - Aprobar explícitamente los dos correos de allowlist que quedarían guardados
   como `pending` en staging, o cambiar la estrategia antes del push.
 
+## Revisión PostgreSQL 17 de roles y migración 5
+
+`ROLE postgres` de `CREATE ROLE` añade una membresía de `postgres` al owner
+nuevo con `SET` activo, `ADMIN` desactivado e `INHERIT` heredado del atributo
+`rolinherit` del miembro. Al mismo tiempo, el servidor agrega el grant de
+bootstrap desde `supabase_admin` con `ADMIN TRUE`, `SET FALSE`,
+`INHERIT FALSE`. `pg_auth_members` permite grants separados por grantor. El
+`ADMIN` bootstrap permite a `postgres` concederse a sí mismo una segunda fila
+explícita con `SET TRUE`, `INHERIT FALSE`, `ADMIN FALSE`, sin modificar ni
+revocar el grant del sistema. La estrategia propuesta omite la cláusula
+`ROLE postgres` para no depender de la opción inherit predeterminada y crea
+solamente la fila operativa explícita.
+
+El `ADMIN` de bootstrap sigue habilitando a `postgres` para conceder membresía
+a otros roles: la estrategia controla qué membresías crea la migración y
+detecta las adicionales, pero no elimina esa capacidad intrínseca del rol
+administrador.
+
+La migración 5 no corrige ese problema. `ALTER FUNCTION ... OWNER TO` necesita
+que la conexión pueda hacer `SET ROLE` al owner y que el owner tenga `CREATE`
+en el esquema; por tanto, depende de la membresía segura resuelta antes.
+Una vez satisfecho ese requisito, la RPC de límites usa `SECURITY DEFINER`,
+`search_path = ''`, RLS y ACL restringidas. Sus `INSERT ... ON CONFLICT DO
+UPDATE` serializan por clave y la limpieza está acotada con `SKIP LOCKED`.
+Estas conclusiones son revisión estática, no ejecución real.
+
+No se cambió la migración 4 en esta revisión porque el historial remoto no
+está disponible. Los tests en Hosted exigen exactamente dos grants por owner:
+bootstrap de `supabase_admin` (`ADMIN/SET/INHERIT = true/false/false`) y
+operativo de `postgres` (`false/true/false`); en el stack local con `postgres`
+superusuario exigen solo el segundo. Rechazan cualquier otra membresía.
+Requieren PostgreSQL 16 o superior. No se ha probado que la
+operación explícita `GRANT` y las transferencias de ownership funcionen en
+este proyecto Hosted; hace falta un proyecto descartable de Supabase con
+PostgreSQL 17 antes de aplicar a staging.
+
+La CLI documenta `supabase db reset --remote=<ref>`, pero el reset remoto no
+elimina roles personalizados de clúster y puede dejar un reset parcial si el
+borrado debe ejecutarse en varias transacciones. Como el proyecto no contiene
+datos importantes pero puede tener roles/restos no inspeccionados, se
+recomienda crear un proyecto staging nuevo y conservar el actual para
+diagnóstico. El proyecto nuevo seguirá generando el mismo grant de bootstrap;
+el cambio de diseño continúa siendo necesario.
+
+Referencias: [CREATE ROLE, PostgreSQL 17](https://www.postgresql.org/docs/17/sql-createrole.html),
+[Role Attributes](https://www.postgresql.org/docs/17/role-attributes.html),
+[GRANT](https://www.postgresql.org/docs/17/sql-grant.html),
+[pg_auth_members](https://www.postgresql.org/docs/17/catalog-pg-auth-members.html),
+[PostgreSQL 17 role creation source](https://github.com/postgres/postgres/blob/REL_17_STABLE/src/backend/commands/user.c) y
+[Supabase CLI db reset](https://supabase.com/docs/reference/cli/supabase-db-reset).
+
 ## Preparación de vínculo y comandos pendientes
 
 El intento de vínculo no se completó porque no hay sesión/token de Supabase
@@ -175,4 +236,6 @@ exitosa del estado/plan:**
 npx.cmd --yes supabase@3.8.0 db push --remote="$env:SUPABASE_STAGING_DB_URL" --yes
 ```
 
-No usar `db reset` en remoto. Este informe no autoriza el comando de aplicación.
+No se ejecutó `db reset --remote`; este informe no autoriza el reset ni la
+aplicación de migraciones. Si se elige reconstruir, preferir un proyecto
+staging nuevo; el reset remoto es destructivo y no elimina los roles globales.

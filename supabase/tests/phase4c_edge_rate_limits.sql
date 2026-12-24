@@ -77,14 +77,71 @@ SELECT extensions.ok(
       AND NOT (
         m.roleid = 'wedding_guest_rpc_owner'::regrole
         AND m.member = 'postgres'::regrole
+        AND (
+          (
+            m.grantor = (
+              SELECT r.oid FROM pg_catalog.pg_roles AS r
+              WHERE r.rolname = 'supabase_admin'
+            )
+            AND NOT (
+              SELECT r.rolsuper FROM pg_catalog.pg_roles AS r
+              WHERE r.rolname = 'postgres'
+            )
+            AND m.admin_option
+            AND NOT m.set_option
+            AND NOT m.inherit_option
+          )
+          OR (
+            m.grantor = 'postgres'::regrole
+            AND NOT m.admin_option
+            AND m.set_option
+            AND NOT m.inherit_option
+          )
+        )
       )
   )
   AND EXISTS (
     SELECT 1 FROM pg_catalog.pg_auth_members
     WHERE roleid = 'wedding_guest_rpc_owner'::regrole
       AND member = 'postgres'::regrole
+      AND grantor = 'postgres'::regrole
+      AND set_option
+      AND NOT inherit_option
+      AND NOT admin_option
   ),
-  'the trusted postgres role is the only member granted SET access to the guest RPC owner'
+  'the immutable bootstrap grant remains unchanged and postgres has a separate SET-only grant'
+);
+SELECT extensions.is(
+  (
+    SELECT pg_catalog.count(*)::integer
+    FROM pg_catalog.pg_auth_members
+    WHERE roleid = 'wedding_guest_rpc_owner'::regrole
+      AND member = 'postgres'::regrole
+  ),
+  CASE WHEN (
+    SELECT r.rolsuper FROM pg_catalog.pg_roles AS r
+    WHERE r.rolname = 'postgres'
+  ) THEN 1 ELSE 2 END,
+  'the guest RPC owner has only the explicit grant, plus bootstrap on Hosted'
+);
+SELECT extensions.ok(
+  (
+    SELECT r.rolsuper FROM pg_catalog.pg_roles AS r
+    WHERE r.rolname = 'postgres'
+  )
+  OR EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members AS m
+    WHERE m.roleid = 'wedding_guest_rpc_owner'::regrole
+      AND m.member = 'postgres'::regrole
+      AND m.grantor = (
+        SELECT r.oid FROM pg_catalog.pg_roles AS r
+        WHERE r.rolname = 'supabase_admin'
+      )
+      AND m.admin_option
+      AND NOT m.set_option
+      AND NOT m.inherit_option
+  ),
+  'non-superuser Hosted retains the bootstrap row and local superuser setup needs none'
 );
 
 SELECT extensions.throws_ok(
