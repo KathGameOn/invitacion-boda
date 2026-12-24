@@ -54,6 +54,88 @@ jobs:
             exit 1
           fi
 
+      - name: Inspect RPC owner state before migration changes
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+        run: |
+          set -euo pipefail
+          query=$(cat <<'SQL'
+          SELECT pg_catalog.jsonb_build_object(
+            'roles', COALESCE((
+              SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                'name', r.rolname,
+                'superuser', r.rolsuper,
+                'create_db', r.rolcreatedb,
+                'create_role', r.rolcreaterole,
+                'replication', r.rolreplication,
+                'login', r.rolcanlogin,
+                'inherit', r.rolinherit,
+                'bypass_rls', r.rolbypassrls
+              ) ORDER BY r.rolname)
+              FROM pg_catalog.pg_roles AS r
+              WHERE r.rolname IN (
+                'wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'
+              )
+            ), '[]'::jsonb),
+            'memberships', COALESCE((
+              SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                'role', pg_catalog.pg_get_userbyid(m.roleid),
+                'member', pg_catalog.pg_get_userbyid(m.member),
+                'grantor', pg_catalog.pg_get_userbyid(m.grantor),
+                'admin', m.admin_option,
+                'set', m.set_option,
+                'inherit', m.inherit_option
+              ) ORDER BY m.roleid, m.member, m.grantor)
+              FROM pg_catalog.pg_auth_members AS m
+              WHERE m.roleid IN (
+                SELECT r.oid FROM pg_catalog.pg_roles AS r
+                WHERE r.rolname IN (
+                  'wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'
+                )
+              )
+              OR m.member IN (
+                SELECT r.oid FROM pg_catalog.pg_roles AS r
+                WHERE r.rolname IN (
+                  'wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'
+                )
+              )
+            ), '[]'::jsonb),
+            'owned_public_relations', (
+              SELECT pg_catalog.count(*)
+              FROM pg_catalog.pg_class AS c
+              JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public'
+                AND c.relowner IN (
+                  SELECT r.oid FROM pg_catalog.pg_roles AS r
+                  WHERE r.rolname IN (
+                    'wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'
+                  )
+                )
+            ),
+            'owned_public_functions', (
+              SELECT pg_catalog.count(*)
+              FROM pg_catalog.pg_proc AS p
+              JOIN pg_catalog.pg_namespace AS n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'public'
+                AND p.proowner IN (
+                  SELECT r.oid FROM pg_catalog.pg_roles AS r
+                  WHERE r.rolname IN (
+                    'wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'
+                  )
+                )
+            ),
+            'edge_rate_limit_table_exists',
+              pg_catalog.to_regclass('public.edge_rate_limit_buckets') IS NOT NULL
+          ) AS rpc_owner_preflight;
+          SQL
+          )
+          npx --yes supabase@3.8.0 db query \
+            --remote="$SUPABASE_PROJECT_REF" \
+            --read-only \
+            --output-format json \
+            "$query"
+
       - name: Inspect remote migration history
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
