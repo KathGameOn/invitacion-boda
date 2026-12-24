@@ -120,5 +120,6 @@ jobs:
           set -euo pipefail
           test -n "$SUPABASE_ACCESS_TOKEN"
           npx --yes supabase@3.8.0 functions deploy \
-            --project-ref "$SUPABASE_PROJECT_REF" \
-            --use-api
+            --remote="$SUPABASE_PROJECT_REF" \
+            --use-api \
+            --yes
