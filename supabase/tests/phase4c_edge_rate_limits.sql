@@ -23,16 +23,16 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.ok(
-  pg_catalog.has_table_privilege('guest_rpc_owner', 'public.edge_rate_limit_buckets', 'SELECT')
-  AND pg_catalog.has_table_privilege('guest_rpc_owner', 'public.edge_rate_limit_buckets', 'INSERT')
-  AND pg_catalog.has_table_privilege('guest_rpc_owner', 'public.edge_rate_limit_buckets', 'UPDATE')
-  AND pg_catalog.has_table_privilege('guest_rpc_owner', 'public.edge_rate_limit_buckets', 'DELETE'),
+  pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'public.edge_rate_limit_buckets', 'SELECT')
+  AND pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'public.edge_rate_limit_buckets', 'INSERT')
+  AND pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'public.edge_rate_limit_buckets', 'UPDATE')
+  AND pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'public.edge_rate_limit_buckets', 'DELETE'),
   'only the restricted guest RPC owner receives table operations'
 );
 
 SELECT extensions.ok(
   (
-    SELECT pg_catalog.pg_get_userbyid(p.proowner) = 'guest_rpc_owner'
+    SELECT pg_catalog.pg_get_userbyid(p.proowner) = 'wedding_guest_rpc_owner'
       AND p.prosecdef
       AND p.proconfig @> ARRAY['search_path=""']
     FROM pg_catalog.pg_proc AS p
@@ -72,10 +72,19 @@ SELECT extensions.ok(
   NOT EXISTS (
     SELECT 1
     FROM pg_catalog.pg_auth_members AS m
-    WHERE m.roleid = 'guest_rpc_owner'::regrole
-       OR m.member = 'guest_rpc_owner'::regrole
+    WHERE (m.roleid = 'wedding_guest_rpc_owner'::regrole
+       OR m.member = 'wedding_guest_rpc_owner'::regrole)
+      AND NOT (
+        m.roleid = 'wedding_guest_rpc_owner'::regrole
+        AND m.member = 'postgres'::regrole
+      )
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members
+    WHERE roleid = 'wedding_guest_rpc_owner'::regrole
+      AND member = 'postgres'::regrole
   ),
-  'guest_rpc_owner has no role memberships'
+  'the trusted postgres role is the only member granted SET access to the guest RPC owner'
 );
 
 SELECT extensions.throws_ok(

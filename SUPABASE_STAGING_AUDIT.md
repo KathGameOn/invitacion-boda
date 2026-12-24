@@ -32,9 +32,10 @@ usuarios ni invitaciones, y no se cambió ningún dato remoto.
 4. `20261222234500_restricted_rpc_owners.sql`: crea roles internos sin login,
    aplica permisos mínimos, políticas RLS por rol, transfiere propiedad de RPC
    y concede ejecución solo a `service_role`. Depende de todas las funciones
-   anteriores.
+   anteriores. Tras el error Hosted se actualizó localmente; revisar
+   `SUPABASE_ROLE_MIGRATION_FIX.md` antes de aplicar.
 5. `20261223000100_edge_rate_limits.sql`: añade buckets y RPC de cuota, usando
-   el rol `guest_rpc_owner` creado en la migración 4.
+   el rol `wedding_guest_rpc_owner` creado en la migración 4.
 
 El orden cronológico corresponde al grafo de dependencias. Las funciones
 `SECURITY DEFINER` revisadas fijan `search_path = ''`; los objetos de tablas,
@@ -66,10 +67,13 @@ y `extensions.gen_random_bytes`.
   valida claims y usuario, issuer/audience/rol, correo confirmado, allowlist,
   TOTP verificado y `aal2` antes de llamar esos RPC. Es obligatorio mantener
   `SUPABASE_SERVICE_ROLE_KEY` solo en Edge y nunca exponerla al navegador.
-- **Propietarios/RLS:** `guest_rpc_owner` y `admin_rpc_owner` son `NOLOGIN`,
-  `NOINHERIT`, `NOBYPASSRLS`, no tienen membresías y reciben permisos y
-  políticas separadas. El rol administrativo accede a cartas, contactos y
-  auditoría solo a través de funciones que verifican al administrador.
+- **Propietarios/RLS:** la versión local corregida crea
+  `wedding_guest_rpc_owner` y `wedding_admin_rpc_owner` como `NOLOGIN`,
+  `NOINHERIT`, `NOBYPASSRLS`, y rechaza si ya existen para evitar colisiones.
+  El único miembro permitido es el rol confiable `postgres` para transferir y
+  conservar la propiedad de funciones; no se concede membresía a roles API.
+  El rol administrativo accede a cartas, contactos y auditoría solo a través
+  de funciones que verifican al administrador.
 - **Riesgo de datos iniciales:** la migración 1 inserta dos correos en la
   allowlist como filas `pending`; no crea cuentas Auth ni invitaciones. Son
   identificadores personales reales ya presentes en el código. No se
@@ -94,6 +98,22 @@ y `extensions.gen_random_bytes`.
    pruebas de rechazo tanto en el helper como al insertar directamente.
 
 Estos cambios solo afectan archivos locales. No se aplicaron a staging.
+
+## Seguimiento del fallo de `ALTER ROLE` en Hosted
+
+El operador reportó que las migraciones 1–3 terminaron y la migración 4 falló
+en `ALTER ROLE guest_rpc_owner ... NOSUPERUSER`. Ese mensaje indica que el rol
+existente tiene `SUPERUSER`; el usuario `postgres` de Supabase Hosted no puede
+quitar ese atributo. La corrección local no altera ni elimina ese rol, usa
+nombres específicos nuevos y crea atributos seguros desde el inicio.
+
+El historial remoto no pudo verificarse en esta sesión. El error fue antes de
+GRANT/policies/owner transfer de la migración 4; si el runner no usó una
+transacción atómica, el bloque inicial pudo dejar un rol legacy creado. No se
+debe reintentar hasta revisar `supabase migration list` y los catálogos
+remotos usando las consultas de solo lectura en
+[`SUPABASE_ROLE_MIGRATION_FIX.md`](SUPABASE_ROLE_MIGRATION_FIX.md). No se
+modificaron migraciones 1–3 ni se creó una migración compensatoria.
 
 ## Pruebas y verificaciones reales
 

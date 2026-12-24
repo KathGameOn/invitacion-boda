@@ -23,15 +23,15 @@ REVOKE ALL ON TABLE public.edge_rate_limit_buckets
   FROM PUBLIC, anon, authenticated, service_role;
 
 GRANT SELECT, INSERT, UPDATE, DELETE
-  ON public.edge_rate_limit_buckets TO guest_rpc_owner;
+  ON public.edge_rate_limit_buckets TO wedding_guest_rpc_owner;
 
 CREATE POLICY guest_edge_rate_limits
   ON public.edge_rate_limit_buckets
-  FOR ALL TO guest_rpc_owner
+  FOR ALL TO wedding_guest_rpc_owner
   USING (true)
   WITH CHECK (true);
 
-GRANT CREATE ON SCHEMA public TO guest_rpc_owner;
+GRANT CREATE ON SCHEMA public TO wedding_guest_rpc_owner;
 
 CREATE FUNCTION public.consume_guest_rate_limit(
   p_ip_key_hash bytea,
@@ -126,8 +126,8 @@ END;
 $$;
 
 ALTER FUNCTION public.consume_guest_rate_limit(bytea, bytea)
-  OWNER TO guest_rpc_owner;
-REVOKE CREATE ON SCHEMA public FROM guest_rpc_owner;
+  OWNER TO wedding_guest_rpc_owner;
+REVOKE CREATE ON SCHEMA public FROM wedding_guest_rpc_owner;
 REVOKE ALL ON FUNCTION public.consume_guest_rate_limit(bytea, bytea)
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.consume_guest_rate_limit(bytea, bytea)

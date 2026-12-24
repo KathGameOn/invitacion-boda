@@ -274,13 +274,13 @@ SELECT extensions.ok(
     SELECT 1 FROM pg_catalog.pg_policies
     WHERE schemaname = 'public'
       AND tablename = 'invitations'
-      AND roles @> ARRAY['guest_rpc_owner'::name]
+      AND roles @> ARRAY['wedding_guest_rpc_owner'::name]
   )
   AND EXISTS (
     SELECT 1 FROM pg_catalog.pg_policies
     WHERE schemaname = 'public'
       AND tablename = 'invitations'
-      AND roles @> ARRAY['admin_rpc_owner'::name]
+      AND roles @> ARRAY['wedding_admin_rpc_owner'::name]
   ),
   'RLS grants internal row access only to the corresponding no-login RPC owners'
 );
@@ -296,11 +296,11 @@ SELECT extensions.ok(
       AND NOT r.rolbypassrls
     )
     FROM pg_catalog.pg_roles AS r
-    WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+    WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
   ) AND (
     SELECT pg_catalog.count(*) = 2
     FROM pg_catalog.pg_roles AS r
-    WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+    WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
   ),
   'RPC owners have all required NOLOGIN, NOINHERIT, NOBYPASSRLS and non-admin attributes'
 );
@@ -308,16 +308,35 @@ SELECT extensions.ok(
   NOT EXISTS (
     SELECT 1
     FROM pg_catalog.pg_auth_members AS m
-    WHERE m.roleid IN (
-      SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+    WHERE (
+      m.roleid IN (
+        SELECT r.oid FROM pg_catalog.pg_roles AS r
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
+      )
+      OR m.member IN (
+        SELECT r.oid FROM pg_catalog.pg_roles AS r
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
+      )
     )
-    OR m.member IN (
-      SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+    AND NOT (
+      m.roleid IN (
+        SELECT r.oid FROM pg_catalog.pg_roles AS r
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
+      )
+      AND m.member = 'postgres'::regrole
     )
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members
+    WHERE roleid = 'wedding_guest_rpc_owner'::regrole
+      AND member = 'postgres'::regrole
+  )
+  AND EXISTS (
+    SELECT 1 FROM pg_catalog.pg_auth_members
+    WHERE roleid = 'wedding_admin_rpc_owner'::regrole
+      AND member = 'postgres'::regrole
   ),
-  'RPC owners have no memberships granted to them or granted by them'
+  'only the trusted postgres deployment role can SET ROLE to internal RPC owners'
 );
 SELECT extensions.ok(
   NOT EXISTS (
@@ -325,7 +344,7 @@ SELECT extensions.ok(
     FROM pg_catalog.pg_default_acl AS da
     WHERE da.defaclrole IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   ),
   'RPC owners have no unexpected default ACLs'
@@ -339,7 +358,7 @@ SELECT extensions.ok(
     ) AS acl
     WHERE acl.grantee IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
@@ -350,7 +369,7 @@ SELECT extensions.ok(
     ) AS acl
     WHERE acl.grantee IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
@@ -360,7 +379,7 @@ SELECT extensions.ok(
     WHERE lom.lomacl IS NOT NULL
       AND acl.grantee IN (
         SELECT r.oid FROM pg_catalog.pg_roles AS r
-        WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
       )
   ),
   'RPC owners have no direct database, tablespace or large-object grants'
@@ -373,7 +392,7 @@ SELECT extensions.ok(
       AND n.nspname <> 'information_schema'
       AND n.nspowner IN (
         SELECT r.oid FROM pg_catalog.pg_roles AS r
-        WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
       )
   )
   AND NOT EXISTS (
@@ -384,7 +403,7 @@ SELECT extensions.ok(
       AND n.nspname <> 'information_schema'
       AND c.relowner IN (
         SELECT r.oid FROM pg_catalog.pg_roles AS r
-        WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
       )
   )
   AND NOT EXISTS (
@@ -395,7 +414,7 @@ SELECT extensions.ok(
       AND n.nspname <> 'information_schema'
       AND t.typowner IN (
         SELECT r.oid FROM pg_catalog.pg_roles AS r
-        WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
       )
   )
   AND NOT EXISTS (
@@ -406,7 +425,7 @@ SELECT extensions.ok(
       AND n.nspname <> 'information_schema'
       AND p.proowner IN (
         SELECT r.oid FROM pg_catalog.pg_roles AS r
-        WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+        WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
       )
       AND NOT (
         (n.nspname = 'public'
@@ -419,11 +438,11 @@ SELECT extensions.ok(
               'withdraw_invitation_reminder_consent',
               'submit_invitation_letter',
               'submit_invitation_song'
-            ]) AND pg_catalog.pg_get_userbyid(p.proowner) = 'guest_rpc_owner')
+            ]) AND pg_catalog.pg_get_userbyid(p.proowner) = 'wedding_guest_rpc_owner')
             OR (p.proname LIKE 'admin_%'
-              AND pg_catalog.pg_get_userbyid(p.proowner) = 'admin_rpc_owner')
+              AND pg_catalog.pg_get_userbyid(p.proowner) = 'wedding_admin_rpc_owner')
             OR (p.proname = 'claim_admin_access'
-              AND pg_catalog.pg_get_userbyid(p.proowner) = 'admin_rpc_owner')
+              AND pg_catalog.pg_get_userbyid(p.proowner) = 'wedding_admin_rpc_owner')
           ))
       )
   ),
@@ -435,49 +454,49 @@ SELECT extensions.ok(
     FROM pg_catalog.pg_database AS d
     WHERE d.datdba IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_tablespace AS t
     WHERE t.spcowner IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_largeobject_metadata AS lom
     WHERE lom.lomowner IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_extension AS e
     WHERE e.extowner IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_language AS l
     WHERE l.lanowner IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_foreign_data_wrapper AS f
     WHERE f.fdwowner IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   )
   AND NOT EXISTS (
     SELECT 1 FROM pg_catalog.pg_foreign_server AS s
     WHERE s.srvowner IN (
       SELECT r.oid FROM pg_catalog.pg_roles AS r
-      WHERE r.rolname = ANY (ARRAY['guest_rpc_owner', 'admin_rpc_owner'])
+      WHERE r.rolname = ANY (ARRAY['wedding_guest_rpc_owner', 'wedding_admin_rpc_owner'])
     )
   ),
   'RPC owners do not own databases, tablespaces, large objects, extensions or server objects'
@@ -507,21 +526,21 @@ SELECT extensions.ok(
   'private schema and tables have the expected postgres owner'
 );
 SELECT extensions.ok(
-  NOT pg_catalog.has_table_privilege('guest_rpc_owner', 'public.letters', 'SELECT')
-  AND NOT pg_catalog.has_table_privilege('guest_rpc_owner', 'public.songs', 'SELECT')
+  NOT pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'public.letters', 'SELECT')
+  AND NOT pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'public.songs', 'SELECT')
   AND NOT pg_catalog.has_column_privilege(
-    'guest_rpc_owner', 'public.invitation_contacts', 'email', 'SELECT'
+    'wedding_guest_rpc_owner', 'public.invitation_contacts', 'email', 'SELECT'
   )
   AND NOT pg_catalog.has_column_privilege(
-    'guest_rpc_owner', 'public.invitation_contacts', 'phone', 'SELECT'
+    'wedding_guest_rpc_owner', 'public.invitation_contacts', 'phone', 'SELECT'
   ),
   'guest RPC owner cannot read letters, song submitter identities, or contact values'
 );
 SELECT extensions.ok(
-  NOT pg_catalog.has_schema_privilege('guest_rpc_owner', 'auth', 'USAGE')
-  AND NOT pg_catalog.has_schema_privilege('admin_rpc_owner', 'auth', 'USAGE')
-  AND NOT pg_catalog.has_table_privilege('guest_rpc_owner', 'auth.users', 'SELECT')
-  AND NOT pg_catalog.has_table_privilege('admin_rpc_owner', 'auth.users', 'SELECT'),
+  NOT pg_catalog.has_schema_privilege('wedding_guest_rpc_owner', 'auth', 'USAGE')
+  AND NOT pg_catalog.has_schema_privilege('wedding_admin_rpc_owner', 'auth', 'USAGE')
+  AND NOT pg_catalog.has_table_privilege('wedding_guest_rpc_owner', 'auth.users', 'SELECT')
+  AND NOT pg_catalog.has_table_privilege('wedding_admin_rpc_owner', 'auth.users', 'SELECT'),
   'internal RPC owners cannot directly inspect Auth users'
 );
 SELECT extensions.ok(
@@ -561,9 +580,9 @@ SELECT extensions.ok(
           'withdraw_invitation_reminder_consent',
           'submit_invitation_letter',
           'submit_invitation_song'
-        ]) AND pg_catalog.pg_get_userbyid(p.proowner) <> 'guest_rpc_owner')
+        ]) AND pg_catalog.pg_get_userbyid(p.proowner) <> 'wedding_guest_rpc_owner')
         OR (p.proname LIKE 'admin_%'
-          AND pg_catalog.pg_get_userbyid(p.proowner) <> 'admin_rpc_owner')
+          AND pg_catalog.pg_get_userbyid(p.proowner) <> 'wedding_admin_rpc_owner')
       )
   ),
   'public SECURITY DEFINER RPCs are owned by their restricted NOLOGIN role'
@@ -574,13 +593,13 @@ SELECT extensions.ok(
       SELECT p.proowner FROM pg_catalog.pg_proc AS p
       WHERE p.oid = 'public.claim_admin_access(uuid)'::regprocedure
     )
-  ) = 'admin_rpc_owner'
+  ) = 'wedding_admin_rpc_owner'
   AND (
     SELECT p.prosecdef AND p.proconfig @> ARRAY['search_path=""']
     FROM pg_catalog.pg_proc AS p
     WHERE p.oid = 'public.claim_admin_access(uuid)'::regprocedure
   ),
-  'initial admin linking is owned by admin_rpc_owner and pins search_path'
+  'initial admin linking is owned by wedding_admin_rpc_owner and pins search_path'
 );
 SELECT extensions.ok(
   pg_catalog.pg_get_userbyid(
@@ -614,10 +633,10 @@ SELECT extensions.ok(
     WHERE p.oid = 'app_private.list_confirmed_playlist()'::regprocedure
   )
   AND pg_catalog.has_function_privilege(
-    'admin_rpc_owner', 'app_private.verified_auth_email(uuid)', 'EXECUTE'
+    'wedding_admin_rpc_owner', 'app_private.verified_auth_email(uuid)', 'EXECUTE'
   )
   AND pg_catalog.has_function_privilege(
-    'guest_rpc_owner', 'app_private.list_confirmed_playlist()', 'EXECUTE'
+    'wedding_guest_rpc_owner', 'app_private.list_confirmed_playlist()', 'EXECUTE'
   ),
   'elevated helpers stay postgres-owned and are executable only by their RPC owner'
 );
@@ -896,7 +915,7 @@ BEGIN
   PERFORM pg_catalog.set_config('app.invitation_id', '', true);
 END;
 $clear_guest_context$;
-SET LOCAL ROLE guest_rpc_owner;
+SET LOCAL ROLE wedding_guest_rpc_owner;
 DO $guest_scope$
 BEGIN
   IF EXISTS (SELECT 1 FROM public.invitations) THEN
@@ -916,7 +935,7 @@ BEGIN
   PERFORM pg_catalog.set_config('app.invitation_token_hash', v_hash, true);
 END;
 $set_guest_test_context$;
-SET LOCAL ROLE guest_rpc_owner;
+SET LOCAL ROLE wedding_guest_rpc_owner;
 DO $guest_single_invitation$
 DECLARE
   v_count integer;
