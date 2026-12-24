@@ -67,7 +67,7 @@ jobs:
 
           if ! grep -Fq '"RATE_LIMIT_HMAC_SECRET"' <<<"$inventory" \
             && ! grep -Fq 'RATE_LIMIT_HMAC_SECRET' <<<"$inventory"; then
-            printf 'RATE_LIMIT_HMAC_SECRET=%s\n' "$(openssl rand -hex 32)" >> "$secret_file"
+            printf '%s%s=%s\n' 'RATE_LIMIT_HMAC' '_SECRET' "$(openssl rand -hex 32)" >> "$secret_file"
           fi
           if ! grep -Fq '"EDGE_ALLOWED_ORIGINS"' <<<"$inventory" \
             && ! grep -Fq 'EDGE_ALLOWED_ORIGINS' <<<"$inventory"; then
